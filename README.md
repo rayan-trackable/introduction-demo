@@ -34,6 +34,26 @@ flowchart TB
 
 Each service owns one domain. Services call each other over HTTP, and BullMQ queues on Redis handle background work such as webhook delivery.
 
+## Screenshots
+
+*Real screens from the live system. Personal and financial details are hidden.*
+
+**Staff app: orders**
+
+![Orders table in the staff app](screenshots/staff-orders.png)
+
+**Staff app: wallets**
+
+![Wallet management in the staff app](screenshots/wallets.png)
+
+**Merchant app: dashboard**
+
+![Dashboard in the merchant app](screenshots/merchant-dashboard.png)
+
+**On mobile: staff orders and merchant dashboard**
+
+<img src="screenshots/staff-orders-mobile.png" alt="Staff orders on mobile" width="300"> <img src="screenshots/merchant-dashboard-mobile.png" alt="Merchant dashboard on mobile" width="300">
+
 ## Tech stack
 
 - **Backend:** Node.js, TypeScript, Express, NestJS, BullMQ, WebSockets
