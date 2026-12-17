@@ -1,93 +1,94 @@
-# Logistics Microservices Platform
+# Flypost Delivery Platform
 
-A containerized logistics management platform built using Node.js microservices.
-The system is designed to handle core logistics operations such as authentication, client management, Orders management, Merchant management, vehicle management, invoice processing, and notifications.
+A delivery management platform I build and maintain as founding full-stack developer. It covers the whole journey of an order: merchant request, pickup, warehouse, driver, cash collection and merchant payout.
 
-The platform demonstrates microservice architecture, service isolation, and containerized deployment using Docker.
+It has been in daily production use since September 2025.
 
-# System Overview
+| Orders | Merchants that placed orders | Staff users |
+|---|---|---|
+| 43,000+ | 590+ | 80+, mostly drivers |
 
-This platform is composed of multiple backend microservices and internal tools that work together to manage logistics workflows.
-The system allows operations such as:
-- User authentication and authorization
-- Orders management
-- Clients & Merchants management
-- Vehicle management
-- Invoice generation and tracking
-- Pricing management
-- Notifications and messaging
-- Expense tracking
-- Backup management
-- Media management
-Each component is implemented as an independent service to allow scalability and separation of responsibilities.
+*Figures from December 2026. The source code is private, so this repository describes the architecture and the main engineering decisions.*
 
-# Technology Stack
-- Backend
- - Node.js
- - Express
- - MongoDB
- - Redis
- - TS
+## Architecture
 
-- Infrastructure
-  - Containerized services using Docker
-  - Cloud hosting on Huawei Cloud Elastic Cloud Server instances
-  - Static front-end hosting served as static assets
-  - Reverse proxy & routing via Nginx
-  - Internal service communication over HTTP between microservices
-  - Environment-based configuration for development, staging, and production
+```mermaid
+flowchart TB
+  staff["Staff web app<br/>Nuxt 3"] --> nginx
+  merchant["Merchant web app<br/>Nuxt 3"] --> nginx
+  partner["Partner systems<br/>and Shopify stores"] --> nginx
+  nginx["Nginx reverse proxy"] --> access
+  nginx --> ops
+  nginx --> money
+  nginx --> connect
+  subgraph services["14 Dockerized Node.js services"]
+    access["Access<br/>auth"]
+    ops["Operations<br/>base, merchant, client, inventory, pricing, file"]
+    money["Money<br/>wallet, invoice, expenses"]
+    connect["Connections<br/>integration, notification, shopify"]
+    backup["Maintenance<br/>backup"]
+  end
+  services --> mongo[("MongoDB")]
+  services --> redis[("Redis")]
+```
 
-- Frontend
-  - SPA built with Vuejs
-  - Component-driven architecture for reusable UI elements
-  - REST API integration with backend microservices
-  - Environment-based configuration for multiple deployments
-  - Static production build served via Nginx
+Each service owns one domain. Services call each other over HTTP, and BullMQ queues on Redis handle background work such as webhook delivery.
 
-# Services Overview
-The full system contains 13 microservices, each responsible for a specific domain.
-Main services include:
+## Tech stack
 
-# Auth Service
-Handles authentication and access control.
-Responsibilities:
-- user login
-- JWT token generation
-- token validation
+- **Backend:** Node.js, TypeScript, Express, NestJS, BullMQ, WebSockets
+- **Frontend:** Vue 3, Nuxt 3, Pinia, Element Plus, TailwindCSS, AG Grid
+- **Shopify app:** React, React Router
+- **Data:** MongoDB, Redis
+- **Infrastructure:** Docker, Nginx, CI/CD, Linux, Huawei Cloud
 
-# Client Service
-Manages client information.
-Responsibilities:
-- create and update client profiles
-- client search and filtering
-- linking clients to Merchants and Orders
-- Save every client details such as address, contact for Order
+## Services
 
-# Merchant Service
-Manages merchant information.
-Responsibilities:
-- mananege merchant pricing
-- 
+| Service | Responsibility |
+|---|---|
+| auth | Login, JWT, sessions, live online users over WebSockets |
+| base | Orders, drivers, branches, returns, schedules, reports |
+| merchant | Merchants, their team members and order requests |
+| client | Customers, contacts and addresses |
+| pricing | Delivery fees and pricing rules |
+| inventory | Stock receiving, reservations and movements |
+| wallet | Double-entry ledger for all cash and balances |
+| invoice | Merchant invoices and payouts |
+| expenses | Expenses, payroll, vehicles and alerts |
+| integration | External API access, keys and webhook settings |
+| notification | Inbox, WhatsApp, email, SMS and signed webhooks |
+| shopify | Sends Shopify orders in and delivery status back |
+| file | File and image uploads |
+| backup | Scheduled database backups |
 
-rest servies goes here
+## Engineering highlights
 
-# Public Demo Services
-The full system contains multiple internal services.
-To demonstrate the architecture and code structure, the following services are available for public review:
-Auth Service
-(link to repo)
-Base Service
-(link to repo)
-These repositories represent the coding patterns and structure used across the platform.
+### Cash on delivery that always balances
 
-# Demo
-Short demonstration of the system running.
-Example workflow:
-(Video link)
+**Problem:** drivers collect cash for many merchants, and the money passes through several hands before payout. A repeated request must never count the same cash twice.
 
-# Engineering Goals
-This project was built to explore and demonstrate:
-- microservice architecture
-- service responsibility separation
-- containerized deployment
-- scalable backend system design
+**Solution:** a double-entry ledger, where every movement debits one account and credits another. Each entry carries an idempotency key protected by a unique database index, so a retry is rejected instead of being recorded again. It supports multiple currencies.
+
+### Webhooks merchants can trust
+
+**Problem:** merchant servers go offline, and they need proof that a call is really from us.
+
+**Solution:** each webhook is signed with HMAC-SHA256 over the timestamp and body. Failed deliveries are retried up to 6 times over about 38 hours, with a stable ID so merchants can ignore duplicates. During a secret rotation, both the old and new signatures are sent. Secrets are encrypted at rest.
+
+### Shopify in both directions
+
+**Problem:** merchants who sell on Shopify should not have to retype their orders.
+
+**Solution:** a private Shopify app sends new and updated orders to the platform through a queue. Delivery status comes back to the Shopify order as fulfillment and tracking events.
+
+### Scanning on any phone
+
+**Problem:** warehouse staff scan many parcels, on different devices.
+
+**Solution:** a shared npm package that uses the browser's native barcode detector, falls back to WebAssembly, and also supports handheld scanners. Both web apps use it.
+
+## About me
+
+Rayan Nassar, full-stack developer based in Lebanon, available on-site or remote.
+
+[LinkedIn](https://www.linkedin.com/in/rayan-nassar-552063299) | rayannassar2004@gmail.com
